@@ -1373,6 +1373,14 @@ function initScene() {
     img.alt = `Photo ${d.name}`;
     img.decoding = 'async';
 
+    inner.appendChild(img);
+
+    // 卡片编号微光角标
+    const cardTag = document.createElement('span');
+    cardTag.className = 'card-tag';
+    cardTag.textContent = `#${String(d.index + 1).padStart(2, '0')}`;
+    inner.appendChild(cardTag);
+
     let fallbackStep = 0;
     img.onerror = () => {
       if (fallbackStep === 0) {
@@ -1381,16 +1389,19 @@ function initScene() {
       } else if (fallbackStep === 1) {
         fallbackStep = 2;
         img.src = tc1Url;
-      } else {
+      } else if (!img.dataset.failed) {
+        img.dataset.failed = '1';
         img.style.display = 'none';
-        inner.innerHTML = `
-          <div class="placeholder-avatar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-            <span>Photo #${d.index + 1}</span>
-          </div>`;
+        const placeholder = document.createElement('div');
+        placeholder.className = 'placeholder-avatar';
+        placeholder.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Photo #${d.index + 1}</span>`;
+        inner.insertBefore(placeholder, cardTag);
       }
     };
-    img.onload = () => fitImg(img, 128, 172);
+    img.onload = () => {
+      delete img.dataset.failed;
+      fitImg(img, 128, 172);
+    };
 
     // 智能错峰平滑加载：首屏前排核心 18 张立即加载，其余分批渐进注入，杜绝 72 张原图瞬时卡死网络与解码
     if (i < 18) {
@@ -1408,20 +1419,13 @@ function initScene() {
       }, delay);
     }
 
-    inner.appendChild(img);
-
-    // 卡片编号微光角标
-    const cardTag = document.createElement('span');
-    cardTag.className = 'card-tag';
-    cardTag.textContent = `#${String(d.index + 1).padStart(2, '0')}`;
-    inner.appendChild(cardTag);
-
     el.appendChild(inner);
 
     // 单击卡片呼出高清 Lightbox 详情
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      openLightbox(img.src, d.name, d.index + 1);
+      if (img.dataset.failed === '1') return;
+      openLightbox(img.currentSrc || img.src || cdnUrl, d.name, d.index + 1);
     });
 
     const obj = new CSS3DObject(el);
@@ -1590,6 +1594,8 @@ function bindUIEvents() {
     if (e.key === 'ArrowLeft')  switchLayout((currentLayout + 3) % 4);
     if (e.key === 'Escape') {
       closeLightbox();
+      const gm = document.getElementById('guideModal');
+      if (gm) gm.classList.remove('show');
       if (document.body.classList.contains('zen-mode')) {
         document.body.classList.remove('zen-mode');
         const zb = document.getElementById('btn-zen-mode');
